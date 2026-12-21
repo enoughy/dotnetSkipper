@@ -1,0 +1,213 @@
+services:
+  # =================================
+  # HISTORY DATABASE
+  # =================================
+  history-postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${HISTORY_DB}
+      POSTGRES_USER: ${HISTORY_USER}
+      POSTGRES_PASSWORD: ${HISTORY_PASSWORD}
+    volumes:
+      - history-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${HISTORY_USER} -d ${HISTORY_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - history-network
+
+  # =================================
+  # TEACHERS DATABASE
+  # =================================
+  teachers-postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${TEACHERS_DB}
+      POSTGRES_USER: ${TEACHERS_USER}
+      POSTGRES_PASSWORD: ${TEACHERS_PASSWORD}
+    volumes:
+      - teachers-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${TEACHERS_USER} -d ${TEACHERS_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - teachers-network
+
+  # =================================
+  # HISTORY SERVICE
+  # =================================
+  history-service:
+    build:
+      context: ./HistoryService
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "5001:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: >-
+        Host=history-postgres;Port=5432;Database=${HISTORY_DB};Username=${HISTORY_USER};Password=${HISTORY_PASSWORD}
+    depends_on:
+      history-postgres:
+        condition: service_healthy
+    networks:
+      - history-network
+      - services-network
+
+  # =================================
+  # TEACHERS SERVICE
+  # =================================
+  teachers-template: &teachers-template
+    build:
+      context: ./TeachersService
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: >-
+        Host=teachers-postgres;Port=5432;Database=${TEACHERS_DB};Username=${TEACHERS_USER};Password=${TEACHERS_PASSWORD}
+    depends_on:
+      teachers-postgres:
+        condition: service_healthy
+    networks:
+      - teachers-network
+      - services-network
+
+  teachers-1:
+    <<: *teachers-template
+    ports:
+      - "5002:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      INSTANCE_ID: "1"
+      ConnectionStrings__DefaultConnection: >-
+        Host=teachers-postgres;Port=5432;Database=${TEACHERS_DB};Username=${TEACHERS_USER};Password=${TEACHERS_PASSWORD}
+
+  teachers-2:
+    <<: *teachers-template
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      INSTANCE_ID: "2"
+      ConnectionStrings__DefaultConnection: >-
+        Host=teachers-postgres;Port=5432;Database=${TEACHERS_DB};Username=${TEACHERS_USER};Password=${TEACHERS_PASSWORD}
+
+  teachers-3:
+    <<: *teachers-template
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      INSTANCE_ID: "3"
+      ConnectionStrings__DefaultConnection: >-
+        Host=teachers-postgres;Port=5432;Database=${TEACHERS_DB};Username=${TEACHERS_USER};Password=${TEACHERS_PASSWORD}
+
+  teachers-4:
+    <<: *teachers-template
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      INSTANCE_ID: "4"
+      ConnectionStrings__DefaultConnection: >-
+        Host=teachers-postgres;Port=5432;Database=${TEACHERS_DB};Username=${TEACHERS_USER};Password=${TEACHERS_PASSWORD}
+
+  teachers-5:
+    <<: *teachers-template
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      INSTANCE_ID: "5"
+      ConnectionStrings__DefaultConnection: >-
+        Host=teachers-postgres;Port=5432;Database=${TEACHERS_DB};Username=${TEACHERS_USER};Password=${TEACHERS_PASSWORD}
+
+  teachers-6:
+    <<: *teachers-template
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      INSTANCE_ID: "6"
+      ConnectionStrings__DefaultConnection: >-
+        Host=teachers-postgres;Port=5432;Database=${TEACHERS_DB};Username=${TEACHERS_USER};Password=${TEACHERS_PASSWORD}
+
+  semester-postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${SEMESTER_DB}
+      POSTGRES_USER: ${HISTORY_USER}
+      POSTGRES_PASSWORD: ${HISTORY_PASSWORD}
+    volumes:
+      - semester-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${HISTORY_USER} -d ${HISTORY_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - semester-network
+
+  semester-service:
+    build:
+      context: ./SemesterService
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "5005:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: >-
+        Host=semester-postgres;Port=5432;Database=${SEMESTER_DB};Username=${HISTORY_USER};Password=${HISTORY_PASSWORD};GSS Encryption Mode=Disable
+    depends_on:
+      semester-postgres:
+        condition: service_healthy
+    networks:
+      - semester-network
+      - services-network
+
+  student-service:
+    build:
+      context: ./StudentService
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "5006:8080"
+    stdin_open: true
+    tty: true
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: >-
+        Host=history-postgres;Port=5432;Database=${HISTORY_DB};Username=${HISTORY_USER};Password=${HISTORY_PASSWORD}
+    networks:
+      - services-network
+
+#=================================
+# NETWORKS
+# =================================
+networks:
+  history-network:
+    driver: bridge
+
+  teachers-network:
+    driver: bridge
+  semester-network:
+    driver: bridge
+
+  services-network:
+    driver: bridge
+# =================================
+# VOLUMES
+# =================================
+volumes:
+  history-data:
+  teachers-data:
+  semester-data:

@@ -1,0 +1,53 @@
+# services:
+#  semester-postgres:
+#     image: postgres:17
+#     restart: unless-stopped
+#     environment:
+#       POSTGRES_DB: ${HISTORY_DB}
+#       POSTGRES_USER: ${HISTORY_USER}
+#       POSTGRES_PASSWORD: ${HISTORY_PASSWORD}
+#     volumes:
+#       - semester-data:/var/lib/postgresql/data
+#     healthcheck:
+#       test: ["CMD-SHELL", "pg_isready -U ${HISTORY_USER} -d ${HISTORY_DB}"]
+#       interval: 5s
+#       timeout: 5s
+#       retries: 10
+#     networks:
+#       - semester-network
+#
+#  semester-service:
+#     build:
+#       context: ./
+#       dockerfile: Dockerfile
+#     restart: unless-stopped
+#     ports:
+#       - "5005:8080"
+#     environment:
+#       ASPNETCORE_ENVIRONMENT: Production
+#       ASPNETCORE_URLS: http://+:8080
+#       ConnectionStrings__DefaultConnection: >-
+#         Host=history-postgres;Port=5432;Database=${HISTORY_DB};Username=${HISTORY_USER};Password=${HISTORY_PASSWORD}
+#     depends_on:
+#       semester-postgres:
+#         condition: service_healthy
+#     networks:
+#       - semester-network
+#       - services-network
+#
+# networks:
+#   history-network:
+#     driver: bridge
+#
+#   teachers-network:
+#     driver: bridge
+#
+#   services-network:
+#     driver: bridge
+#   semester-network:
+#     driver: bridge
+# # =================================
+# # VOLUMES
+# # =================================
+# volumes:
+#   semester-data:
