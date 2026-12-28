@@ -91,19 +91,6 @@ public sealed class HistoryQueuePublisher : BackgroundService
         return PublishAsync(RecordsQueue, "HistoryRecord", record, cancellationToken);
     }
 
-    public Task PublishDaySubmissionCompletedAsync(
-        int day,
-        CancellationToken cancellationToken = default
-    )
-    {
-        return PublishAsync(
-            RecordsQueue,
-            "DaySubmissionCompleted",
-            new DaySubmissionCompleted { Day = day },
-            cancellationToken
-        );
-    }
-
     public Task PublishDayProcessedAsync(int day, CancellationToken cancellationToken = default)
     {
         return PublishAsync(
