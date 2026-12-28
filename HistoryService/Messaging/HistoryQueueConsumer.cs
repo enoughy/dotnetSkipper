@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using HistoryService.Dto;
 using HistoryService.HistoryAppService;
@@ -15,6 +16,7 @@ public class HistoryQueueConsumer : BackgroundService
     private readonly IConfiguration _configuration;
     private readonly ILogger<HistoryQueueConsumer> _logger;
     private readonly SharedMessaging.HistoryQueuePublisher _historyPublisher;
+    private readonly ConcurrentDictionary<int, byte> _completedDays = new();
 
     public HistoryQueueConsumer(
         IServiceScopeFactory scopeFactory,
@@ -62,54 +64,37 @@ public class HistoryQueueConsumer : BackgroundService
             {
                 byte[] body = eventArgs.Body.ToArray();
 
-                var envelope = JsonSerializer.Deserialize<HistoryQueueEnvelope>(body);
-
-                if (envelope == null)
-                    throw new InvalidOperationException("Received empty message.");
-
                 await using var scope = _scopeFactory.CreateAsyncScope();
+                var rec = JsonSerializer.Deserialize<HistoryDTO>(body);
 
                 var service =
                     scope.ServiceProvider.GetRequiredService<HistoryAppService.HistoryAppService>();
 
-                switch (envelope.Type)
+                if (rec == null)
+                    throw new InvalidOperationException("Invalid history record.");
+
+                await service.SaveRecordAsync(rec, stoppingToken);
+
+                bool isCompleted = await service.IsDayCompletedAsync(rec.Day, stoppingToken);
+
+                if (isCompleted && _completedDays.TryAdd(rec.Day, 0))
                 {
-                    case "HistoryRecord":
+                    try
                     {
-                        var record = envelope.Data.Deserialize<HistoryDTO>();
+                        await _historyPublisher.PublishDayProcessedAsync(rec.Day, stoppingToken);
 
-                        if (record == null)
-                            throw new InvalidOperationException("Invalid history record.");
-
-                        await service.SaveRecordAsync(record, stoppingToken);
-
-                        bool isCompleted = await service.IsDayCompletedAsync(
-                            record.Day,
-                            stoppingToken
+                        _logger.LogInformation(
+                            "All 6 teachers processed day {Day}. Confirmation sent.",
+                            rec.Day
                         );
-
-                        if (isCompleted)
-                        {
-                            await _historyPublisher.PublishDayProcessedAsync(
-                                record.Day,
-                                stoppingToken
-                            );
-
-                            _logger.LogInformation(
-                                "All 6 teachers processed day {Day}. Confirmation sent.",
-                                record.Day
-                            );
-                        }
-
-                        break;
                     }
-
-                    default:
-                        throw new InvalidOperationException(
-                            $"Unknown message type: {envelope.Type}"
-                        );
+                    catch
+                    {
+                        byte removed;
+                        _completedDays.TryRemove(rec.Day, out removed);
+                        throw;
+                    }
                 }
-
                 await channel.BasicAckAsync(eventArgs.DeliveryTag, multiple: false);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }

@@ -1,6 +1,5 @@
 using System.Text.Json;
 using RabbitMQ.Client;
-using SharedMessaging;
 using TeachersService.Dto;
 
 public class HistoryQueuePublisher : IAsyncDisposable
@@ -70,13 +69,7 @@ public class HistoryQueuePublisher : IAsyncDisposable
         {
             var channel = await GetChannelAsync(cancellationToken);
 
-            var envelope = new HistoryQueueEnvelope
-            {
-                Type = "HistoryRecord",
-                Data = JsonSerializer.SerializeToElement(record),
-            };
-
-            var body = JsonSerializer.SerializeToUtf8Bytes(envelope);
+            byte[] body = JsonSerializer.SerializeToUtf8Bytes(record);
 
             var properties = new BasicProperties
             {

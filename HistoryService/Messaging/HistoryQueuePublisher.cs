@@ -114,13 +114,7 @@ public sealed class HistoryQueuePublisher : BackgroundService
 
         try
         {
-            var envelope = new HistoryQueueEnvelope
-            {
-                Type = messageType,
-                Data = JsonSerializer.SerializeToElement(data),
-            };
-
-            byte[] body = JsonSerializer.SerializeToUtf8Bytes(envelope);
+            byte[] body = JsonSerializer.SerializeToUtf8Bytes(data);
 
             var properties = new BasicProperties
             {

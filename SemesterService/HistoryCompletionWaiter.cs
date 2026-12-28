@@ -65,14 +65,10 @@ public sealed class HistoryCompletionWaiter : BackgroundService
                 {
                     byte[] body = eventArgs.Body.ToArray();
 
-                    var envelope = JsonSerializer.Deserialize<HistoryQueueEnvelope>(body);
-
-                    if (envelope == null || envelope.Type != "HistoryDayProcessed")
-                    {
-                        throw new InvalidOperationException("Invalid completion message.");
-                    }
-
-                    var message = envelope.Data.Deserialize<HistoryDayProcessed>();
+                    var message = JsonSerializer.Deserialize<HistoryDayProcessed>(
+                        body,
+                        new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
+                    );
 
                     if (message == null)
                     {
