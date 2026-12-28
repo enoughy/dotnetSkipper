@@ -14,7 +14,12 @@ public class AskStrategy2Impl : IAskStrategy
         SubjectA = subjectA;
     }
 
-    public async override Task<bool> IsShouldAsk(int studentId, int day, Teacher teacher, IJournal journalTeacher)
+    public override async Task<bool> IsShouldAsk(
+        int studentId,
+        int day,
+        Teacher teacher,
+        IJournal journalTeacher
+    )
     {
         if (await journalTeacher.WasAsked(day - 1, SubjectA))
         {

@@ -7,7 +7,6 @@ public class Journal
 {
     public int Id { get; private set; }
 
-
     public List<JournalRecord> DictionaryItems { get; private set; } = new List<JournalRecord>();
 
     public Journal() { }
@@ -25,7 +24,16 @@ public class Journal
 
     public void AddRecord(int day, int teacherId, bool wasAsked)
     {
+        var existing = DictionaryItems.FirstOrDefault(x =>
+            x.Day == day && x.TeacherId == teacherId
+        );
+
+        if (existing != null)
+        {
+            existing.IsWasAsked = wasAsked;
+            return;
+        }
+
         DictionaryItems.Add(new JournalRecord(day, teacherId, wasAsked));
     }
-
 }

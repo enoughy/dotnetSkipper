@@ -2,7 +2,6 @@ using SemesterService.Dto;
 
 public class TeacherClient
 {
-
     private readonly HttpClient _httpClient;
 
     public TeacherClient(HttpClient httpClient)
@@ -12,15 +11,15 @@ public class TeacherClient
 
     public async Task<bool> TeacherWantToAsk(int day, Teacher teacher, bool studentIsHere)
     {
+        System.Console.WriteLine("DAY !!!!! " + day);
         using var request = new HttpRequestMessage(HttpMethod.Get, $"{teacher.URL}/do-lesson")
         {
-            Content = JsonContent.Create(new DoLessonDTO(day, 0, studentIsHere))
+            Content = JsonContent.Create(new DoLessonDTO(day, 0, studentIsHere)),
         };
 
         using var response = await _httpClient.SendAsync(request);
 
         response.EnsureSuccessStatusCode();
-
 
         return await response.Content.ReadFromJsonAsync<bool>();
     }
@@ -30,5 +29,4 @@ public class TeacherClient
         var response = await _httpClient.GetAsync("/wasExpeled");
         response.EnsureSuccessStatusCode();
     }
-
 }
