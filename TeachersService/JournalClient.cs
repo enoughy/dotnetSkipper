@@ -1,46 +1,65 @@
+using System.Net;
+using System.Net.Http.Json;
 using TeachersService.Dto;
 
 public class JournalClient : IJournal
 {
-
     private readonly HttpClient _httpClient;
+    private readonly HistoryQueuePublisher _publisher;
 
-    public JournalClient(HttpClient httpClient)
+    public JournalClient(HttpClient httpClient, HistoryQueuePublisher publisher)
     {
         _httpClient = httpClient;
+        _publisher = publisher;
     }
 
-    public void AddRecord(int day, int teacherId, bool wasAsked)
+    public async Task AddRecord(
+        int day,
+        int teacherId,
+        bool wasAsked,
+        CancellationToken cancellationToken = default
+    )
     {
-        AddRecordReq(teacherId, day, wasAsked);
+        var record = new HistoryDTO(day, teacherId, wasAsked);
+
+        await _publisher.PublishAsync(record, cancellationToken);
     }
 
-    public async Task<bool> WasAsked(int teacherId, int day)
+    public async Task<bool> WasAsked(
+        int day,
+        int teacherId,
+        CancellationToken cancellationToken = default
+    )
     {
-        var answer = await getWasAsked(teacherId, day) ?? throw new ArgumentException("erorr");
-        return answer.WasAsked;
-    }
+        var timeout = DateTime.UtcNow.AddSeconds(20);
 
-    private async Task<HistoryDTO?> getWasAsked(int teacherId, int day)
-    {
-        var response = await _httpClient.GetAsync($"/get/{day}/{teacherId}");
+        while (DateTime.UtcNow < timeout)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
 
-        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
-            return null;
+            using var response = await _httpClient.GetAsync(
+                $"/get/{day}/{teacherId}",
+                cancellationToken
+            );
 
-        response.EnsureSuccessStatusCode();
+            if (response.StatusCode == HttpStatusCode.Accepted)
+            {
+                await Task.Delay(200, cancellationToken);
+                continue;
+            }
 
-        return await response.Content.ReadFromJsonAsync<HistoryDTO>();
-    }
+            response.EnsureSuccessStatusCode();
 
-    private async void AddRecordReq(int teacherId, int day, bool wasAsked)
-    {
-        var response = await _httpClient.PostAsJsonAsync("/post",
-            new HistoryDTO(day, teacherId, wasAsked));
+            var answer = await response.Content.ReadFromJsonAsync<HistoryDTO>(
+                cancellationToken: cancellationToken
+            );
 
-        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
-            return;
+            return answer?.WasAsked
+                ?? throw new InvalidOperationException(
+                    "HistoryService returned an empty response."
+                );
+        }
 
-        response.EnsureSuccessStatusCode();
+        throw new TimeoutException($"History for day {day}, teacher {teacherId} is not ready.");
     }
 }

@@ -1,44 +1,94 @@
 namespace HistoryService.HistoryAppService;
 
-using Microsoft.EntityFrameworkCore;
-using HistoryService.Journal;
 using HistoryService.Dto;
+using HistoryService.Journal;
+using Microsoft.EntityFrameworkCore;
 
 public class HistoryAppService
 {
-    private ApplicationContext _dbContext;
+    private readonly ApplicationContext _dbContext;
+    private ILogger _logger;
+    private const int TeachersCount = 6;
 
-    public HistoryAppService(ApplicationContext dbContext)
+    public HistoryAppService(ApplicationContext dbContext, ILogger<HistoryAppService> logger)
     {
         _dbContext = dbContext;
+        _logger = logger;
     }
 
-    public HistoryDTO getRecord(int day, int teacherId)
+    public async Task SaveRecordAsync(
+        HistoryDTO request,
+        CancellationToken cancellationToken = default
+    )
     {
-        var journal = GetJournal();
+        _logger.LogInformation(
+            "Received record: Day={Day}, TeacherId={TeacherId}",
+            request.Day,
+            request.TeacherId
+        );
+        var journal = await GetJournalAsync(cancellationToken);
 
-        var wasAsked = journal.WasAsked(day, teacherId);
+        journal.AddRecord(request.Day, request.TeacherId, request.WasAsked);
 
-        return new HistoryDTO(day, teacherId, wasAsked);
+        _logger.LogInformation("Record successfully saved to database");
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    public void SaveRecord(HistoryDTO request)
+    public async Task<bool> IsDayCompletedAsync(
+        int day,
+        CancellationToken cancellationToken = default
+    )
     {
-        var Journal = GetJournal();
+        int count = await _dbContext
+            .JournalRecords.Where(x => x.Day == day)
+            .Select(x => x.TeacherId)
+            .Distinct()
+            .CountAsync(cancellationToken);
 
-        Journal.AddRecord(request.Day, request.TeacherId, request.WasAsked);
+        _logger.LogInformation(
+            "Day {Day}: {Count}/{Expected} teachers processed.",
+            day,
+            count,
+            TeachersCount
+        );
 
-        _dbContext.SaveChanges();
+        return count == TeachersCount;
     }
-    private Journal GetJournal()
+
+    public async Task<HistoryDTO?> GetRecordAsync(
+        int day,
+        int teacherId,
+        CancellationToken cancellationToken = default
+    )
     {
-        var journal = _dbContext.Journal.Include(j => j.DictionaryItems).FirstOrDefault();
+        if (day <= 0)
+        {
+            return new HistoryDTO(day, teacherId, false);
+        }
+
+        var record = await _dbContext
+            .JournalRecords.AsNoTracking()
+            .Where(x => x.Day == day && x.TeacherId == teacherId)
+            .Select(x => new HistoryDTO(x.Day, x.TeacherId, x.IsWasAsked))
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return record;
+    }
+
+    private async Task<Journal> GetJournalAsync(CancellationToken cancellationToken)
+    {
+        var journal = await _dbContext
+            .Journal.Include(j => j.DictionaryItems)
+            .FirstOrDefaultAsync(cancellationToken);
 
         if (journal == null)
         {
             journal = new Journal();
+
             _dbContext.Journal.Add(journal);
         }
+
         return journal;
     }
 }

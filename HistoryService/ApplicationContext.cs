@@ -1,14 +1,14 @@
-using Microsoft.EntityFrameworkCore;
 using HistoryService.Journal;
-
+using Microsoft.EntityFrameworkCore;
 
 public class ApplicationContext : DbContext
 {
-    public ApplicationContext(DbContextOptions<ApplicationContext> options) : base(options)
+    public ApplicationContext(DbContextOptions<ApplicationContext> options)
+        : base(options)
     {
-        Database.EnsureDeleted();
         Database.EnsureCreated();
     }
+
     public DbSet<Journal> Journal { get; set; }
     public DbSet<JournalRecord> JournalRecords { get; set; }
 
@@ -16,11 +16,13 @@ public class ApplicationContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
-
-        modelBuilder.Entity<Journal>()
-        .HasMany(j => j.DictionaryItems)
-        .WithOne(r => r.Journal)
-        .HasForeignKey("JournalId").OnDelete(DeleteBehavior.Cascade);
+        modelBuilder
+            .Entity<Journal>()
+            .HasMany(j => j.DictionaryItems)
+            .WithOne(r => r.Journal)
+            .HasForeignKey("JournalId")
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<JournalRecord>().HasIndex(x => new { x.Day, x.TeacherId }).IsUnique();
         // modelBuilder.Entity<JournalStudent>()
         //     .HasOne<Journal>("_journal")
         //     .WithOne()
@@ -32,5 +34,4 @@ public class ApplicationContext : DbContext
         //   .HasForeignKey<JournalTeacher>("JournalId");
         //
     }
-
 }

@@ -1,11 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 
-
 public class ApplicationContext : DbContext
 {
-    public ApplicationContext(DbContextOptions<ApplicationContext> options) : base(options)
+    public ApplicationContext(DbContextOptions<ApplicationContext> options)
+        : base(options)
     {
-        Database.EnsureDeleted();
+        //Database.EnsureDeleted();
         Database.EnsureCreated();
     }
 
@@ -15,5 +15,4 @@ public class ApplicationContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
     }
-
 }

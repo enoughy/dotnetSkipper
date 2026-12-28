@@ -57,6 +57,8 @@ services:
     depends_on:
       history-postgres:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     networks:
       - history-network
       - services-network
@@ -76,6 +78,8 @@ services:
         Host=teachers-postgres;Port=5432;Database=${TEACHERS_DB};Username=${TEACHERS_USER};Password=${TEACHERS_PASSWORD}
     depends_on:
       teachers-postgres:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     networks:
       - teachers-network
@@ -189,7 +193,25 @@ services:
         Host=history-postgres;Port=5432;Database=${HISTORY_DB};Username=${HISTORY_USER};Password=${HISTORY_PASSWORD}
     networks:
       - services-network
-
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: app
+      RABBITMQ_DEFAULT_PASS: apppassword
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - services-network
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
 #=================================
 # NETWORKS
 # =================================
@@ -211,3 +233,4 @@ volumes:
   history-data:
   teachers-data:
   semester-data:
+  rabbitmq_data:

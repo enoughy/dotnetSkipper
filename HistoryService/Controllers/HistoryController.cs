@@ -1,14 +1,13 @@
 namespace HistoryService.Controllers;
 
-using Microsoft.AspNetCore.Mvc;
-using HistoryService.Dto;
 using HistoryService.HistoryAppService;
+using Microsoft.AspNetCore.Mvc;
 
 [ApiController]
 [Route("history")]
 public class HistoryController : ControllerBase
 {
-    private HistoryAppService _service;
+    private readonly HistoryAppService _service;
 
     public HistoryController(HistoryAppService service)
     {
@@ -16,15 +15,19 @@ public class HistoryController : ControllerBase
     }
 
     [HttpGet("/get/{day:int}/{teacherId:int}")]
-    public HistoryDTO getHistory(int day, int teacherId)
+    public async Task<IActionResult> GetHistory(
+        int day,
+        int teacherId,
+        CancellationToken cancellationToken
+    )
     {
-        return _service.getRecord(day, teacherId);
-    }
+        var result = await _service.GetRecordAsync(day, teacherId, cancellationToken);
 
-    [HttpPost("/post")]
-    public void addRecord([FromBody] HistoryDTO request)
-    {
-        _service.SaveRecord(request);
-    }
+        if (result == null)
+        {
+            return Accepted();
+        }
 
+        return Ok(result);
+    }
 }

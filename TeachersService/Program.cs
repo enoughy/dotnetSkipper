@@ -5,26 +5,22 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 
-
 builder.Services.AddSingleton<TeacherService>();
 
+builder.Services.AddSingleton<HistoryQueuePublisher>();
+
+builder.Services.AddHttpClient<IJournal, JournalClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Services:JournalService"]!);
+});
+
 builder.Services.AddDbContext<ApplicationContext>(options =>
-    options.UseNpgsql(
-        builder.Configuration.GetConnectionString("DefaultConnection")
-    )
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"))
 );
 
-builder.Services.AddHttpClient<JournalClient>(client =>
-{
-    client.BaseAddress = new Uri(
-        builder.Configuration["Services:JournalService"]!
-    );
-});
 builder.Services.AddHttpClient<ExpellClient>(client =>
 {
-    client.BaseAddress = new Uri(
-        builder.Configuration["Services:SemesterService"]!
-    );
+    client.BaseAddress = new Uri(builder.Configuration["Services:SemesterService"]!);
 });
 
 builder.Services.AddLogging(loggingBuilder =>
@@ -47,17 +43,13 @@ if (!int.TryParse(instanceId, out int number))
     throw new InvalidOperationException("INSTANCE_ID is not configured");
 }
 
-builder.Services.AddSingleton(new InstanceInfo
-{
-    Id = number
-});
+builder.Services.AddSingleton(new InstanceInfo { Id = number });
 
 var app = builder.Build();
 
 await using (var scope = app.Services.CreateAsyncScope())
 {
-    var db = scope.ServiceProvider
-        .GetRequiredService<ApplicationContext>();
+    var db = scope.ServiceProvider.GetRequiredService<ApplicationContext>();
 
     await db.Database.OpenConnectionAsync();
 
