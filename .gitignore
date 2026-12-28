@@ -32,3 +32,4 @@ Thumbs.db
 .env.local
 appsettings.Development.json
 TeachersService1
+up.sh
